@@ -91,6 +91,11 @@ install(TARGETS GEHistoricalImageryGui
 	BUNDLE DESTINATION .
 	RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
+if(MSVC)
+	# The Visual C++ runtime, which is not part of Windows
+	set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ${CMAKE_INSTALL_BINDIR})
+	include(InstallRequiredSystemLibraries)
+endif()
 if(Qt6_VERSION VERSION_GREATER_EQUAL 6.5)
 	# Copies Qt next to the program
 	qt_generate_deploy_app_script(TARGET GEHistoricalImageryGui OUTPUT_SCRIPT deploy_script NO_UNSUPPORTED_PLATFORM_ERROR)

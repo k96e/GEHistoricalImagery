@@ -4,8 +4,17 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
+
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 class SessionTest : public QObject
 {
@@ -152,12 +161,21 @@ private slots:
 	void brokenBackend()
 	{
 		//Looks like a program, but can't be started
-		QFile broken(environment.directory.filePath("broken.exe"));
+		const QString path = environment.directory.filePath("broken.exe");
+#ifdef Q_OS_WIN
+		//Don't use an invalid file here, because Windows may wait for the user to close an error message.
+		QVERIFY(QFile::copy(FAKE_BACKEND, path));
+		const HANDLE lock = CreateFileW(reinterpret_cast<const wchar_t *>(path.utf16()), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		QVERIFY(lock != INVALID_HANDLE_VALUE);
+		const auto unlock = qScopeGuard([lock] { CloseHandle(lock); });
+#else
+		QFile broken(path);
 		QVERIFY(broken.open(QIODevice::WriteOnly));
 		broken.write("This is not a program");
-		broken.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
 		broken.close();
-		qputenv("GEHI_BACKEND", broken.fileName().toLocal8Bit());
+		QVERIFY(broken.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+#endif
+		qputenv("GEHI_BACKEND", path.toLocal8Bit());
 
 		Session session;
 		QSignalSpy unavailable(session.service(), &ServiceClient::unavailable);

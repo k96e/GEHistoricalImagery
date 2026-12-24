@@ -13,7 +13,7 @@ function(add_gehi_test name)
 	add_dependencies(${name} fake_backend)
 	# On Windows, QtTest writes to the debugger instead of redirected output, so the results are also needed as a file.
 	add_test(NAME ${name} COMMAND ${name} -o ${name}.log,txt -o -,txt)
-	set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+	set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTEST_FUNCTION_TIMEOUT=30000" TIMEOUT 120)
 endfunction()
 
 add_gehi_test(tst_core)
