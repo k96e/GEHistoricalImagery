@@ -77,6 +77,11 @@ jobs:
       - name: Test
         run: ctest --test-dir build --build-config Release --output-on-failure
 
+      - name: Show test results
+        # QtTest doesn't write to redirected output on Windows.
+        if: ${{ failure() && inputs.os == 'win' }}
+        run: find build -name "tst_*.log" -exec cat {} +
+
       - name: Install
         run: cmake --install build --config Release
 
@@ -126,7 +131,11 @@ jobs:
           codesign --force --deep "${options[@]}" --sign "$identity" "$app"
 
           dmg="GEHistoricalImagery.${{ inputs.software-version }}-gui-macOS-${{ inputs.architecture }}.dmg"
-          hdiutil create -srcFolder "$app" -volname GEHistoricalImagery -o "$dmg"
+          # hdiutil copies the content of the source folder, not the folder itself.
+          mkdir dmg
+          mv "$app" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -srcFolder dmg -volname GEHistoricalImagery -o "$dmg"
           if [ "${{ inputs.sign-app }}" = "true" ]; then
               xcrun notarytool submit "$dmg" --wait --apple-id "${{ vars.APPLE_DEV_EMAIL }}" --password "${{ secrets.APPLE_DEV_PASSWORD }}" --team-id "${{ secrets.APPLE_TEAM_ID }}"
               xcrun stapler staple "$dmg"

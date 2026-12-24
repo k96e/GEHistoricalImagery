@@ -250,7 +250,7 @@ void LocationDialog::query()
 	m_results->setColumnHidden(2, wayback);
 
 	m_command = new CommandProcess(this);
-	connect(m_command, &CommandProcess::event, this, [this](const QString &type, const QJsonObject &event) {
+	connect(m_command, &CommandProcess::eventReceived, this, [this](const QString &type, const QJsonObject &event) {
 		if (type == QLatin1String("infoLevel"))
 			addLevel(event);
 	});

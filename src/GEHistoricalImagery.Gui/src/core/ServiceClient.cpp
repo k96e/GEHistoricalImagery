@@ -50,7 +50,8 @@ bool ServiceClient::start()
 		failAll(tr("The backend has stopped unexpectedly."));
 	});
 	m_process->start(path, QStringList{QStringLiteral("service"), QStringLiteral("--json")} + settings.commonArguments());
-	return true;
+	//On Windows, a failure to start has already been handled at this point.
+	return m_process != nullptr;
 }
 
 void ServiceClient::stop()

@@ -109,7 +109,7 @@ void CommandProcess::readEvents()
 		}
 		else if (!type.isEmpty())
 		{
-			emit event(type, json);
+			emit eventReceived(type, json);
 		}
 	}
 }

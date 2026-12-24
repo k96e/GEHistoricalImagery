@@ -2,6 +2,7 @@
 #include "core/JobQueue.h"
 #include "core/Session.h"
 
+#include <QFile>
 #include <QFileInfo>
 #include <QSignalSpy>
 #include <QTest>
@@ -145,6 +146,32 @@ private slots:
 		session.setRegion(region);
 		QTRY_COMPARE(session.datesState(), State::Failed);
 		QVERIFY(!unavailable.isEmpty());
+		qputenv("GEHI_BACKEND", FAKE_BACKEND);
+	}
+
+	void brokenBackend()
+	{
+		//Looks like a program, but can't be started
+		QFile broken(environment.directory.filePath("broken.exe"));
+		QVERIFY(broken.open(QIODevice::WriteOnly));
+		broken.write("This is not a program");
+		broken.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+		broken.close();
+		qputenv("GEHI_BACKEND", broken.fileName().toLocal8Bit());
+
+		Session session;
+		QSignalSpy unavailable(session.service(), &ServiceClient::unavailable);
+		session.connectBackend();
+		session.setRegion(region);
+		QTRY_COMPARE(session.datesState(), State::Failed);
+		QVERIFY(!unavailable.isEmpty());
+
+		JobQueue queue;
+		Job *job = queue.add(createRequest("broken.tif"));
+		Job *next = queue.add(createRequest("broken2.tif"));
+		QTRY_COMPARE(next->state(), Job::State::Failed);
+		QCOMPARE(job->state(), Job::State::Failed);
+		QCOMPARE(queue.activeCount(), 0);
 		qputenv("GEHI_BACKEND", FAKE_BACKEND);
 	}
 

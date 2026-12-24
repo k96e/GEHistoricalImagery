@@ -212,7 +212,7 @@ void Session::queryDates()
 	delete m_query;
 	m_query = new CommandProcess(this);
 	connect(m_query, &CommandProcess::progress, this, &Session::queryProgress);
-	connect(m_query, &CommandProcess::event, this, [this](const QString &type, const QJsonObject &event) {
+	connect(m_query, &CommandProcess::eventReceived, this, [this](const QString &type, const QJsonObject &event) {
 		if (type != QLatin1String("availability"))
 			return;
 		QVector<DateEntry> dates;

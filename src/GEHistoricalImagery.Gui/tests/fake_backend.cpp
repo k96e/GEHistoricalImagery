@@ -21,6 +21,14 @@ static void write(const QJsonObject &json)
 	fflush(stdout);
 }
 
+/// An array with one element. QJsonArray{array} is either that or a copy of the array, depending on the compiler.
+static QJsonArray arrayOf(const QJsonValue &element)
+{
+	QJsonArray array;
+	array.append(element);
+	return array;
+}
+
 static int finish(const QString &status, const QString &message = {})
 {
 	write({{"event", "finished"}, {"status", status}, {"message", message}});
@@ -64,7 +72,7 @@ static QJsonObject respond(const QJsonObject &request)
 	else if (method == "placemarks")
 	{
 		const QJsonArray ring{10, 50, 11, 50, 11, 51, 10, 50};
-		response["placemarks"] = QJsonArray{QJsonObject{{"index", 0}, {"name", "Test"}, {"areaSquareMeters", 1e9}, {"polygons", QJsonArray{QJsonArray{ring}}}}};
+		response["placemarks"] = QJsonArray{QJsonObject{{"index", 0}, {"name", "Test"}, {"areaSquareMeters", 1e9}, {"polygons", arrayOf(arrayOf(ring))}}};
 	}
 	else if (method == "tile")
 	{
@@ -135,7 +143,7 @@ int main(int argc, char *argv[])
 		//The results arrive from oldest to newest.
 		const QJsonObject older{{"date", "2021-06-01"}, {"layerId", 1}, {"complete", true}, {"coverage", 1}, {"captures", QJsonArray{QJsonObject{{"date", "2020-05-05"}, {"coverage", 1}}}}};
 		const QJsonObject newer{{"date", "2022-06-01"}, {"layerId", 2}, {"complete", false}, {"coverage", 1},
-			{"captures", QJsonArray{QJsonObject{{"date", "2021-07-07"}, {"coverage", 0.6}, {"polygons", QJsonArray{QJsonArray{QJsonArray{10, 50, 10.5, 50, 10.5, 51, 10, 50}}}}}, QJsonObject{{"date", "2020-05-05"}, {"coverage", 0.4}}}}};
+			{"captures", QJsonArray{QJsonObject{{"date", "2021-07-07"}, {"coverage", 0.6}, {"polygons", arrayOf(arrayOf(QJsonArray{10, 50, 10.5, 50, 10.5, 51, 10, 50}))}}, QJsonObject{{"date", "2020-05-05"}, {"coverage", 0.4}}}}};
 		write({{"event", "availability"}, {"partial", true}, {"entries", QJsonArray{older}}});
 		write({{"event", "availability"}, {"partial", false}, {"entries", QJsonArray{newer, older}}});
 	}
@@ -143,9 +151,9 @@ int main(int argc, char *argv[])
 	{
 		const QJsonArray rect{10, 50, 11, 51};
 		write({{"event", "availability"}, {"partial", false}, {"entries", QJsonArray{
-			QJsonObject{{"date", "2024-01-01"}, {"complete", false}, {"coverage", 0.5}, {"rects", QJsonArray{rect}}},
-			QJsonObject{{"date", "2020-01-01"}, {"complete", true}, {"coverage", 1}, {"rects", QJsonArray{rect}}},
-			QJsonObject{{"date", "2010-01-01"}, {"complete", true}, {"coverage", 1}, {"rects", QJsonArray{rect}}}}}});
+			QJsonObject{{"date", "2024-01-01"}, {"complete", false}, {"coverage", 0.5}, {"rects", arrayOf(rect)}},
+			QJsonObject{{"date", "2020-01-01"}, {"complete", true}, {"coverage", 1}, {"rects", arrayOf(rect)}},
+			QJsonObject{{"date", "2010-01-01"}, {"complete", true}, {"coverage", 1}, {"rects", arrayOf(rect)}}}}});
 	}
 	else if (command == "download")
 	{

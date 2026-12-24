@@ -32,7 +32,7 @@ signals:
 	void progress(const QString &stage, double value);
 	void message(const QString &text);
 	/// All other events, such as results
-	void event(const QString &type, const QJsonObject &event);
+	void eventReceived(const QString &type, const QJsonObject &event);
 	void finished(CommandProcess::Status status, const QString &error);
 
 private:

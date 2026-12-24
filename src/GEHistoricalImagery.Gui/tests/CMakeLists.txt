@@ -11,7 +11,8 @@ function(add_gehi_test name)
 	target_link_libraries(${name} PRIVATE gehi_gui Qt6::Test)
 	target_compile_definitions(${name} PRIVATE FAKE_BACKEND="$<TARGET_FILE:fake_backend>")
 	add_dependencies(${name} fake_backend)
-	add_test(NAME ${name} COMMAND ${name})
+	# On Windows, QtTest writes to the debugger instead of redirected output, so the results are also needed as a file.
+	add_test(NAME ${name} COMMAND ${name} -o ${name}.log,txt -o -,txt)
 	set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
 endfunction()
 

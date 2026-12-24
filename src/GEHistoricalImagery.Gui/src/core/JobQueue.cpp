@@ -46,7 +46,7 @@ void Job::start()
 			emit messageLogged(message);
 		}
 	});
-	connect(m_process, &CommandProcess::event, this, [this](const QString &type, const QJsonObject &event) {
+	connect(m_process, &CommandProcess::eventReceived, this, [this](const QString &type, const QJsonObject &event) {
 		if (type != QLatin1String("result"))
 			return;
 		m_tilesTotal = event[QStringLiteral("tilesTotal")].toInt();
@@ -75,8 +75,9 @@ void Job::start()
 			break;
 		}
 	});
-	m_process->start(m_request.toArguments() + AppSettings::instance().commonArguments());
+	//On Windows, the job has already finished when start returns if the process can't be started.
 	setState(State::Running);
+	m_process->start(m_request.toArguments() + AppSettings::instance().commonArguments());
 }
 
 void Job::cancel()
