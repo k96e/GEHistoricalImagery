@@ -88,5 +88,10 @@ Select which placemark to use as the region of interest
 [4]  <Polygon 'Cherry Creek Star' (0.30 km^2)>  [Esc]  Exit
 ```
 
+To select a placemark without being prompted, for example in a script, add its number to the command.
+```console
+--region-file /path/to/RegionFile.kmz --placemark 4
+```
+
 ************************
 <p align="center"><i>Updated 2025/06/20</i></p>

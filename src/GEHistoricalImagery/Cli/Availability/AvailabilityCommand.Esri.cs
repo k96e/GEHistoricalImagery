@@ -1,8 +1,11 @@
-﻿using LibEsri;
+﻿using GEHistoricalImagery.Json;
+using LibEsri;
 using LibEsri.Geometry;
 using LibMapCommon;
 using LibMapCommon.Geometry;
+using OSGeo.OGR;
 using System.Collections.Concurrent;
+using Layer = LibEsri.Layer;
 
 namespace GEHistoricalImagery.Cli.Availability;
 
@@ -13,19 +16,23 @@ internal partial class AvailabilityCommand
 		var mercAoi = Region.Transform<WebMercator>();
 		var wayBack = await WayBack.CreateAsync(CacheDir);
 
+		if (Json && SavePath is null)
+		{
+			await WriteVersionsAsync(wayBack, mercAoi);
+			return;
+		}
+
 		var regionTiles = GetTiles(mercAoi);
 		var stats = mercAoi.GetRectangularRegionStats<EsriTile>(ZoomLevel) with { TileCount = regionTiles.Length };
 		var datesOnLayers = await GetAllEsriLayerDatesAsync(wayBack, mercAoi);
 		if (datesOnLayers.Length == 0)
 		{
-			Console.Error.WriteLine($"No dated imagery available within specified constraints");
-			return;
+			throw NoDatedImagery();
 		}
 		var datedRegions = await GetAllEsriDatedRegionsAsync(wayBack, mercAoi, datesOnLayers);
 		if (datedRegions.Length == 0)
 		{
-			Console.Error.WriteLine($"No dated imagery available within specified constraints");
-			return;
+			throw NoDatedImagery();
 		}
 
 		if (SavePath is not null)
@@ -33,16 +40,83 @@ internal partial class AvailabilityCommand
 			SaveDatedRegions(SavePath, datedRegions);
 		}
 
-		if (!Quiet)
+		if (!NonInteractive)
 		{
 			var availabilities = await GetAllEsriRegions(stats, datedRegions, regionTiles);
 			PresentRegions(availabilities);
 		}
 	}
 
+	/// <summary>
+	/// Write the layers whose imagery inside the region differs from the previous layer's.
+	/// </summary>
+	private async Task WriteVersionsAsync(WayBack wayBack, GeoRegion<WebMercator> mercAoi)
+	{
+		DateOnLayer[] partialResults = [];
+		DateOnLayer[] datesOnLayers;
+		using (var throttle = new Throttle(TimeSpan.FromMilliseconds(500), () => writeEntries(true, FindVersions(partialResults), [])))
+		{
+			datesOnLayers = await GetAllEsriLayerDatesAsync(wayBack, mercAoi, results =>
+			{
+				partialResults = results.ToArray();
+				throttle.Invoke();
+			});
+		}
+
+		var versions = FindVersions(datesOnLayers);
+		if (versions.Length == 0)
+			throw NoDatedImagery();
+
+		writeEntries(true, versions, []);
+		var datedRegions = await GetAllEsriDatedRegionsAsync(wayBack, mercAoi, versions.SelectMany(v => v).ToArray());
+		writeEntries(false, versions, datedRegions);
+
+		void writeEntries(bool partial, DateOnLayer[][] versions, DatedRegion[] regions)
+		{
+			var regionsByLayer = regions.ToLookup(r => r.Layer.ID);
+			var entries = versions.Select(v => ToEntry(v, regionsByLayer[v[0].Layer.ID], mercAoi.Area)).ToArray();
+			JsonOutput.Write(new AvailabilityEvent(partial, entries), JsonContext.Default.AvailabilityEvent);
+		}
+	}
+
+	/// <summary>
+	/// Group imagery dates by layer and remove layers with the same imagery dates as the layer released before it.
+	/// Like <see cref="GetAllEsriRegions"/>, assumes that the imagery is the same if the dates are the same.
+	/// </summary>
+	/// <returns>The versions, from newest to oldest</returns>
+	internal static DateOnLayer[][] FindVersions(IEnumerable<DateOnLayer> datesOnLayers)
+	{
+		List<DateOnLayer[]> versions = [];
+		foreach (var layer in datesOnLayers.GroupBy(d => d.Layer.ID).Select(g => g.OrderByDescending(d => d.SourceDate).ToArray()).OrderBy(g => g[0].Layer.Date))
+		{
+			if (versions.Count == 0 || !versions[^1].Select(d => d.SourceDate).Distinct().SequenceEqual(layer.Select(d => d.SourceDate).Distinct()))
+				versions.Add(layer);
+		}
+		versions.Reverse();
+		return versions.ToArray();
+	}
+
+	private AvailabilityEntry ToEntry(DateOnLayer[] version, IEnumerable<DatedRegion> regions, double totalArea)
+	{
+		//Simplify to one half of a pixel
+		double tolerance = WebMercator.Equator / (256L << ZoomLevel) / 2;
+		var regionsByDate = regions.ToDictionary(r => r.Date);
+		var captures = version.Select(v => v.SourceDate).Distinct().Select(date =>
+		{
+			if (!regionsByDate.TryGetValue(date, out var region))
+				return new CaptureRegion(date, null, null);
+			using var polygon = region.GetMultiPolygon();
+			return new CaptureRegion(date, Math.Min(1, polygon.Area() / totalArea), polygon.ToCoordinateArrays(tolerance));
+		}).ToArray();
+
+		double coverage = regionsByDate.Count == 0 ? 1 : Math.Min(1, captures.Sum(c => c.Coverage ?? 0));
+		var layer = version[0].Layer;
+		return new(layer.Date, version[0].IsComplete, coverage, null, layer.Title, layer.ID, captures);
+	}
+
 	private static async Task<EsriRegion[]> GetAllEsriRegions(TileStats stats, DatedRegion[] datedRegions, EsriTile[] regionTiles)
 	{
-		ProgressWriter.Instance.BeginProgress("Collating Dated Regions: ");
+		ProgressWriter.Instance.BeginProgress(ProgressStage.ProcessingGeometry, "Collating Dated Regions: ");
 		ConcurrentDictionary<int, EsriRegion> regionDict = new();
 
 		//Create a BoolMap of the tiles inside the region. Unlike Keyhole,
@@ -87,9 +161,9 @@ internal partial class AvailabilityCommand
 
 	private async Task<DatedRegion[]> GetAllEsriDatedRegionsAsync(WayBack wayBack, GeoRegion<WebMercator> mercAoi, DateOnLayer[] datesOnLayers)
 	{
-		ProgressWriter.Instance.BeginProgress("Getting geometry for dated regions: ");
+		ProgressWriter.Instance.BeginProgress(ProgressStage.LoadingGeometry, "Getting geometry for dated regions: ");
 		int count = 0;
-		var options = new ParallelOptions() { MaxDegreeOfParallelism = ConcurrentDownload };
+		var options = new ParallelOptions() { MaxDegreeOfParallelism = ConcurrentDownload, CancellationToken = CancellationToken };
 		DatedRegion?[] datedRegions = new DatedRegion?[datesOnLayers.Length];
 		await Parallel.ForAsync(0, datesOnLayers.Length, options, async (i, _) =>
 		{
@@ -100,7 +174,7 @@ internal partial class AvailabilityCommand
 		});
 		ProgressWriter.Instance.EndProgress();
 
-		ProgressWriter.Instance.BeginProgress("Combining geometries with same dates: ");
+		ProgressWriter.Instance.BeginProgress(ProgressStage.ProcessingGeometry, "Combining geometries with same dates: ");
 		count = 0;
 		var layerGroups = datedRegions.OfType<DatedRegion>().OrderBy(d => d.Layer.Date).GroupBy(d => d.Layer).ToArray();
 		DatedRegion[][] combinedByLayer = new DatedRegion[layerGroups.Length][];
@@ -131,7 +205,7 @@ internal partial class AvailabilityCommand
 		return combinedByLayer.SelectMany(x => x).OrderBy(d => d.Layer.Date).ThenBy(d => d.Date).ToArray();
 	}
 
-	public async Task<DateOnLayer[]> GetAllEsriLayerDatesAsync(WayBack wayBack, GeoRegion<WebMercator> mercAoi)
+	public async Task<DateOnLayer[]> GetAllEsriLayerDatesAsync(WayBack wayBack, GeoRegion<WebMercator> mercAoi, Action<IReadOnlyCollection<DateOnLayer>>? partialResults = null)
 	{
 		//A layer date < MinDate will not have imagery captured after MinDate, but
 		//a layer date > MaxDate may still have imagery captured before MaxDate.
@@ -144,8 +218,8 @@ internal partial class AvailabilityCommand
 		Layer? cancelIfAfter = null;
 		int count = 0;
 		List<DateOnLayer> allRegions = new(layers.Length);
-		ProgressWriter.Instance.BeginProgress("Querying wayback layers for dated regions: ");
-		await foreach (var layerRegions in processor.EnumerateResults(layers.Select(getDatesOnLayer)).OfType<LayerDatesOnLayer>())
+		ProgressWriter.Instance.BeginProgress(ProgressStage.QueryingLayers, "Querying wayback layers for dated regions: ");
+		await foreach (var layerRegions in processor.EnumerateResults(layers.Select(getDatesOnLayer), CancellationToken).OfType<LayerDatesOnLayer>())
 		{
 			var layersWithDateMatches = layerRegions.DatesOnLayer.Where(d => d.SourceDate >= MinDate && d.SourceDate <= MaxDate).ToArray();
 			if (layersWithDateMatches.Length == 0)
@@ -168,6 +242,7 @@ internal partial class AvailabilityCommand
 				allRegions.Add(layersWithDateMatches[0]);
 			}
 			ProgressWriter.Instance.ReportProgress(Interlocked.Increment(ref count) / (double)layers.Length);
+			partialResults?.Invoke(allRegions);
 		}
 		ProgressWriter.Instance.EndProgress();
 		return allRegions.ToArray();

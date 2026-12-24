@@ -42,7 +42,7 @@ internal class ParallelProcessor<TResult>
 		async Task<TResult> popOne()
 		{
 			cancellationToken.ThrowIfCancellationRequested();
-			Task<TResult> completedTask = await Task.WhenAny(tasks);
+			Task<TResult> completedTask = await Task.WhenAny(tasks).WaitAsync(cancellationToken);
 			tasks.Remove(completedTask);
 			return completedTask.Result;
 		}

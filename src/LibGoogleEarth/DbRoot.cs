@@ -92,12 +92,12 @@ public abstract class DbRoot
 			: null;
 	}
 
-	public async Task<DatedRegion[]> GetDateRegionsAsync(KeyholeTile[] regionTiles, int concurrency, TileStats stats, DateOnly minDate, DateOnly maxDate, IProgress<double> progress)
+	public async Task<DatedRegion[]> GetDateRegionsAsync(KeyholeTile[] regionTiles, int concurrency, TileStats stats, DateOnly minDate, DateOnly maxDate, IProgress<double> progress, CancellationToken cancellationToken = default)
 	{
 		//Build a map of Date to Geometry by unioning the tile polygons for each date together
 		ConcurrentDictionary<DateOnly, DatedRegion> dateTileMap = new();
 		int count = 0;
-		var options = new ParallelOptions() { MaxDegreeOfParallelism = concurrency };
+		var options = new ParallelOptions() { MaxDegreeOfParallelism = concurrency, CancellationToken = cancellationToken };
 		await Parallel.ForAsync(0, regionTiles.Length, options, async (i, ct) =>
 		{
 			if (await GetNodeAsync(regionTiles[i]) is not TileNode node)

@@ -67,8 +67,7 @@ internal partial class DownloadCommand : FileDownloadVerb
 
 	public override async Task RunAsync()
 	{
-		if (AnyValidationErrors())
-			return;
+		ThrowIfInvalid();
 
 		FileInfo saveFile;
 		try
@@ -79,15 +78,22 @@ internal partial class DownloadCommand : FileDownloadVerb
 		}
 		catch (Exception ex)
 		{
-			Console.Error.WriteLine($"Error saving file {SavePath}");
-			Console.Error.WriteLine($"\t{ex.Message}");
-			return;
+			throw new CommandException($"Error saving file {SavePath}{Environment.NewLine}\t{ex.Message}");
 		}
 		var desiredDates = Dates!;
 		var task = Provider is Provider.Wayback ? Run_Esri(saveFile, desiredDates)
 			: Run_Keyhole(saveFile, desiredDates);
 
-		await task;
+		try
+		{
+			await task;
+		}
+		catch
+		{
+			//Don't leave an incomplete image behind
+			saveFile.Delete();
+			throw;
+		}
 	}
 
 	private async Task Run_Common<T>(FileInfo saveFile, GeoRegion<T> region, double tileCount, IEnumerable<Task<TileDataset<T>>> generator)
@@ -95,7 +101,7 @@ internal partial class DownloadCommand : FileDownloadVerb
 	{
 		var tempFile = Path.GetTempFileName();
 		int numTilesProcessed = 0;
-		int numTilesDownload = 0;
+		var summary = new DownloadSummary();
 		var processor = new ParallelProcessor<TileDataset<T>>(ConcurrentDownload);
 
 		using var fileLock = saveFile.Create();
@@ -103,13 +109,13 @@ internal partial class DownloadCommand : FileDownloadVerb
 		{
 			using var image = new EarthImage<T>(region, ZoomLevel, tempFile);
 
-			await foreach (var tds in processor.EnumerateResults(generator))
+			await foreach (var tds in processor.EnumerateResults(generator, CancellationToken))
 				using (tds)
 				{
 					if (tds.Dataset is not null)
 					{
 						image.AddTile(tds.Tile, tds.Dataset);
-						numTilesDownload++;
+						summary.AddTile(tds);
 					}
 
 					if (tds.Message is not null)
@@ -119,22 +125,24 @@ internal partial class DownloadCommand : FileDownloadVerb
 				}
 
 			ProgressWriter.Instance.EndProgress();
-			Console.Error.WriteLine($"{numTilesDownload} out of {tileCount} downloaded");
+			string message = $"{summary.TilesDownloaded} out of {tileCount} downloaded";
+			if (summary.TilesDownloaded == 0)
+				throw new NoImageryException(message);
+			Console.Error.WriteLine(message);
 
-			//Release the lock for either saving or deleting
+			//Release the lock for saving
 			fileLock.Dispose();
 
-			if (numTilesDownload == 0)
+			ProgressWriter.Instance.BeginProgress(ProgressStage.SavingImage, "Saving Image: ");
+			image.Saving += (_, e) =>
 			{
-				if (saveFile.Exists)
-					saveFile.Delete();
-				return;
-			}
-
-			ProgressWriter.Instance.BeginProgress("Saving Image: ");
-			image.Saving += (_, e) => ProgressWriter.Instance.ReportProgress(e.Progress);
+				ProgressWriter.Instance.ReportProgress(e.Progress);
+				e.Continue = !CancellationToken.IsCancellationRequested;
+			};
 			image.Save(saveFile.FullName, RasterOptions, TargetSpatialReference, ConcurrentDownload, ScaleFactor, OffsetX, OffsetY, ScaleFirst);
 			ProgressWriter.Instance.EndProgress();
+			if (Json)
+				summary.WriteResult(saveFile.FullName, (int)tileCount);
 		}
 		finally
 		{

@@ -135,6 +135,9 @@ internal class EarthImage<TSource> : IDisposable where TSource : IGeoCoordinate<
 			saved = Gdal.Warp(path, [TempDataset], options, ReportProgress, null);
 		}
 
+		if (saved is null)
+			throw new IOException($"Failed to save {path}. {Gdal.GetLastErrorMsg()}");
+
 		using (saved)
 		{
 			var geoTransform = saved.GetGeoTransform();
@@ -184,7 +187,8 @@ internal class EarthImage<TSource> : IDisposable where TSource : IGeoCoordinate<
 public class ImageSaveEventArgs : EventArgs
 {
 	public double Progress { get; }
-	public bool Continue { get; } = true;
+	/// <summary> Set to false to abort saving the image </summary>
+	public bool Continue { get; set; } = true;
 
 	internal ImageSaveEventArgs(double progress)
 	{

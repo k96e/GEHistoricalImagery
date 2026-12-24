@@ -363,3 +363,7 @@ MigrationBackup/
 FodyWeavers.xsd
 launchSettings.json
 /src/GEHistoricalImagery/curl-ca-bundle.crt
+
+# CMake build directory of the graphical user interface
+/build/
+/src/GEHistoricalImagery.Gui/build/

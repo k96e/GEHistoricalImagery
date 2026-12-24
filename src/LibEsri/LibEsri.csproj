@@ -12,6 +12,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LibMapCommon\LibMapCommon.csproj" />
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>GEHistoricalImageryTest</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 
 </Project>

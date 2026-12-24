@@ -1,4 +1,5 @@
 ﻿using CommandLine;
+using GEHistoricalImagery.Json;
 using LibEsri;
 using LibGoogleEarth;
 using LibMapCommon;
@@ -62,19 +63,21 @@ internal partial class InfoCommand : OptionsBase
 
 	public override async Task RunAsync()
 	{
-		if (AnyValidationErrors())
-			return;
+		ThrowIfInvalid();
 
-		Console.Error.WriteLine($"Dated Imagery at {Coordinate}");
+		WriteWithIndent(0, $"Dated Imagery at {Coordinate}");
 
 		InfoData infoData = new(Coordinate!.Value, Provider);
 
 		for (int level = MinZoomLevel!.Value; level <= MaxZoomLevel!.Value; level++)
 		{
+			CancellationToken.ThrowIfCancellationRequested();
 			LevelInfo levelInfo = await GetLevelInfo(Coordinate.Value, level);
 			if (levelInfo.TileInfos.Count > 0)
 			{
 				infoData.LevelInfos.Add(levelInfo);
+				if (Json)
+					JsonOutput.Write(levelInfo.ToEvent(), JsonContext.Default.InfoLevelEvent);
 			}
 			else
 			{
@@ -83,11 +86,16 @@ internal partial class InfoCommand : OptionsBase
 			}
 		}
 
+		if (Json && infoData.LevelInfos.Count == 0)
+			throw new NoImageryException($"No imagery available at {Coordinate}");
+
 		if (SavePath != null)
 		{
 			GdalLib.Register();
 			string savefile = SavePath is "-" ? "/vsistdout/out.json" : SavePath.ReplaceUnixHomeDir();
 			infoData.SaveInfoData(savefile);
+			if (Json)
+				JsonOutput.Write(new FileResultEvent(savefile), JsonContext.Default.FileResultEvent);
 		}
 	}
 
@@ -118,6 +126,10 @@ internal partial class InfoCommand : OptionsBase
 		return levelInfo;
 	}
 
-	private static void WriteWithIndent(int spaces, string message)
-		=> Console.Error.WriteLine(new string(' ', spaces) + message);
+	private void WriteWithIndent(int spaces, string message)
+	{
+		//Json events have the same information
+		if (!Json)
+			Console.Error.WriteLine(new string(' ', spaces) + message);
+	}
 }
