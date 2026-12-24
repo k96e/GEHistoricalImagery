@@ -1,0 +1,141 @@
+# build-gui.yml
+# Reusable workflow that builds the graphical user interface, bundled with the command line program it needs.
+---
+name: build
+
+on:
+  workflow_call:
+    inputs:
+      software-version:
+        type: string
+        description: "Version number"
+        required: true
+      os:
+        type: string
+        description: "Operating system part of the .NET runtime identifier (win, linux, or osx)"
+        required: true
+      architecture:
+        type: string
+        description: "CPU architecture targeted by the build."
+        required: true
+      dotnet-version:
+        type: string
+        required: true
+      qt-version:
+        type: string
+        default: "6.8.3"
+      runner:
+        type: string
+        required: true
+      sign-app:
+        type: boolean
+        description: "Whether to sign and notarize the macOS app."
+
+jobs:
+  build:
+    name: "gui-${{ inputs.os }}-${{ inputs.architecture }}"
+    runs-on: ${{ inputs.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ inputs.dotnet-version }}
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ inputs.qt-version }}
+          cache: true
+
+      - name: Publish command line program
+        run: |
+          defines=()
+          if [ "${{ inputs.os }}" != "win" ]; then
+              defines=(-p:DefineConstants=LINUX)
+          fi
+
+          dotnet publish \
+              src/GEHistoricalImagery/GEHistoricalImagery.csproj \
+              --os ${{ inputs.os }} \
+              --arch ${{ inputs.architecture }} \
+              --configuration Release \
+              --output bundle/gdal \
+              "${defines[@]}" \
+              -p:PublishProtocol=FileSystem \
+              -p:SelfContained=true \
+              -p:PublishAot=true
+
+      - name: Build
+        run: |
+          cmake -S src/GEHistoricalImagery.Gui -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/bundle/gui"
+          cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build --build-config Release --output-on-failure
+
+      - name: Install
+        run: cmake --install build --config Release
+
+      - name: Bundle for Windows
+        if: ${{ inputs.os == 'win' }}
+        shell: pwsh
+        working-directory: ./bundle
+        run: |
+          Set-Content -Path ./GEHistoricalImagery-GUI.bat -Value '@start "" "%~dp0gui\bin\GEHistoricalImageryGui.exe" %*' -Encoding ascii
+          Compress-Archive -Path ./* -DestinationPath "../GEHistoricalImagery.${{ inputs.software-version }}-gui-win-${{ inputs.architecture }}.zip"
+
+      - name: Bundle for Linux
+        if: ${{ inputs.os == 'linux' }}
+        working-directory: ./bundle
+        run: |
+          cat > GEHistoricalImagery-GUI <<'EOF'
+          #!/usr/bin/env bash
+          SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
+          exec "$SCRIPT_DIR/gui/bin/GEHistoricalImageryGui" "$@"
+          EOF
+          chmod +x GEHistoricalImagery-GUI
+          tar -cz -f "../GEHistoricalImagery.${{ inputs.software-version }}-gui-linux-${{ inputs.architecture }}.tar.gz" *
+
+      - name: Import signing certificate
+        if: ${{ inputs.os == 'osx' && inputs.sign-app }}
+        uses: apple-actions/import-codesign-certs@v7
+        with:
+          p12-file-base64: ${{ secrets.DISTRIBUTION_SIGNING_CERT }}
+          p12-password: ${{ secrets.DISTRIBUTION_SIGNING_CERT_PW }}
+
+      - name: Bundle for macOS
+        if: ${{ inputs.os == 'osx' }}
+        run: |
+          app=bundle/gui/GEHistoricalImageryGui.app
+          rm -rf bundle/gdal/*.dSYM
+          mv bundle/gdal "$app/Contents/Resources/gdal"
+
+          identity="-"
+          options=()
+          if [ "${{ inputs.sign-app }}" = "true" ]; then
+              identity=$(security find-identity -v -p codesigning | sed -n 's/.*"\(.*\)".*/\1/p' | head -1)
+              options=(--timestamp --options=runtime)
+          fi
+          # From the inside out
+          find "$app/Contents/Resources/gdal" -type f -perm +111 -exec codesign --force "${options[@]}" --sign "$identity" {} \;
+          find "$app/Contents/Resources/gdal" -type f -name "*.dylib" -exec codesign --force "${options[@]}" --sign "$identity" {} \;
+          codesign --force --deep "${options[@]}" --sign "$identity" "$app"
+
+          dmg="GEHistoricalImagery.${{ inputs.software-version }}-gui-macOS-${{ inputs.architecture }}.dmg"
+          hdiutil create -srcFolder "$app" -volname GEHistoricalImagery -o "$dmg"
+          if [ "${{ inputs.sign-app }}" = "true" ]; then
+              xcrun notarytool submit "$dmg" --wait --apple-id "${{ vars.APPLE_DEV_EMAIL }}" --password "${{ secrets.APPLE_DEV_PASSWORD }}" --team-id "${{ secrets.APPLE_TEAM_ID }}"
+              xcrun stapler staple "$dmg"
+          fi
+
+      - name: Publish bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: "GEHistoricalImagery.${{ inputs.software-version }}-gui-${{ inputs.os }}-${{ inputs.architecture }}"
+          path: ./GEHistoricalImagery.*-gui-*
+          if-no-files-found: error
+          retention-days: 7

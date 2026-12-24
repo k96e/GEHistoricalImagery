@@ -50,6 +50,14 @@ internal class Program
 			return;
 		}
 
+		if (result.Tag is ParserResultType.NotParsed && args.Contains("--json"))
+		{
+			//The help text doesn't belong to any event.
+			JsonOutput.Write(new(FinishedStatus.Failed, "Invalid command line options"), JsonContext.Default.FinishedEvent);
+			Environment.ExitCode = (int)ExitCode.ParseError;
+			return;
+		}
+
 		if (result.Value is OptionsBase { Quiet: true })
 		{
 			Console.SetError(TextWriter.Null);

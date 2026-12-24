@@ -27,7 +27,6 @@ void Session::connectBackend()
 		if (!error.isEmpty())
 			return;
 		m_backendVersion = response[QStringLiteral("version")].toString();
-		m_cacheDirectory = response[QStringLiteral("cacheDirectory")].toString();
 		m_formats.clear();
 		for (const QJsonValue &driver : response[QStringLiteral("drivers")].toArray())
 		{

@@ -36,11 +36,6 @@ const Theme::Colors &Theme::colors()
 	return dark ? darkColors : light;
 }
 
-bool Theme::isDark()
-{
-	return dark;
-}
-
 static QPalette createPalette()
 {
 	const Theme::Colors &colors = Theme::colors();
@@ -125,7 +120,6 @@ static QString createStyleSheet()
 		QFrame[role="card"] { background: %window%; border: 1px solid %border%; border-radius: 8px; }
 		QFrame[role="banner"] { background: %notice%; border: none; border-bottom: 1px solid %border%; }
 		QFrame[role="separator"] { background: %border%; max-height: 1px; min-height: 1px; border: none; }
-		QFrame[role="verticalSeparator"] { background: %border%; max-width: 1px; min-width: 1px; border: none; }
 	)");
 
 	const QColor accentText = dark ? colors.accent : colors.accent.darker(108);

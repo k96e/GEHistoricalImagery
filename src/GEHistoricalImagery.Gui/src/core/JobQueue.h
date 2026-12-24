@@ -45,7 +45,6 @@ public:
 
 	int tilesTotal() const { return m_tilesTotal; }
 	int tilesDownloaded() const { return m_tilesDownloaded; }
-	int tilesSubstituted() const { return m_tilesSubstituted; }
 	/// Imagery dates of the exported tiles, most frequent first
 	const QVector<DateCount> &dates() const { return m_dates; }
 
@@ -72,7 +71,6 @@ private:
 	QStringList m_log;
 	int m_tilesTotal = 0;
 	int m_tilesDownloaded = 0;
-	int m_tilesSubstituted = 0;
 	QVector<DateCount> m_dates;
 };
 

@@ -57,7 +57,6 @@ public:
 	/// The layers are drawn inside of the region. Null shows the basemap.
 	void setPreview(PreviewLayer *layer);
 	void setComparison(bool enabled, PreviewLayer *layer);
-	bool isComparing() const { return m_comparing; }
 
 	void setCoverage(const QVector<MapShape> &shapes);
 	void setMarker(std::optional<LatLon> marker);

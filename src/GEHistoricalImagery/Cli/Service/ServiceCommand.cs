@@ -8,6 +8,7 @@ using LibMapCommon.Geometry;
 using OSGeo.GDAL;
 using OSGeo.OGR;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 
 namespace GEHistoricalImagery.Cli.Service;
@@ -49,7 +50,9 @@ internal class ServiceCommand : OptionsBase
 		GdalLib.Register();
 		ThreadPool.SetMinThreads(MinThreads, MinThreads);
 
-		while (await Console.In.ReadLineAsync() is string line)
+		//Console.In uses a legacy code page on Windows.
+		using StreamReader input = new(Console.OpenStandardInput(), Encoding.UTF8);
+		while (await input.ReadLineAsync() is string line)
 		{
 			if (!string.IsNullOrWhiteSpace(line))
 				_ = Task.Run(() => HandleAsync(line));

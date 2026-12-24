@@ -15,18 +15,18 @@ QVector<BasemapSource> BasemapSource::all()
 {
 	const QString esri = QStringLiteral("https://services.arcgisonline.com/ArcGIS/rest/services/");
 	const QString tile = QStringLiteral("/MapServer/tile/{z}/{y}/{x}");
-	const QString imagery = esri + QStringLiteral("World_Imagery") + tile;
+	const QString imageryCredits = QStringLiteral("Esri, Maxar, Earthstar Geographics");
+	const BasemapSource::Layer imagery{esri + QStringLiteral("World_Imagery") + tile, false};
 
 	QVector<BasemapSource> sources{
 		{QStringLiteral("hybrid"), QCoreApplication::translate("Basemap", "Satellite with labels"),
-			{imagery, esri + QStringLiteral("Reference/World_Transportation") + tile, esri + QStringLiteral("Reference/World_Boundaries_and_Places") + tile},
-			19, QStringLiteral("Esri, Maxar, Earthstar Geographics")},
-		{QStringLiteral("imagery"), QCoreApplication::translate("Basemap", "Satellite"), {imagery}, 19, QStringLiteral("Esri, Maxar, Earthstar Geographics")},
-		{QStringLiteral("streets"), QCoreApplication::translate("Basemap", "Streets"), {esri + QStringLiteral("World_Street_Map") + tile}, 19, QStringLiteral("Esri, HERE, Garmin, OpenStreetMap contributors")},
-		{QStringLiteral("osm"), QStringLiteral("OpenStreetMap"), {QStringLiteral("https://tile.openstreetmap.org/{z}/{x}/{y}.png")}, 19, QStringLiteral("© OpenStreetMap contributors")},
+			{imagery, {esri + QStringLiteral("Reference/World_Transportation") + tile}, {esri + QStringLiteral("Reference/World_Boundaries_and_Places") + tile}}, 19, imageryCredits},
+		{QStringLiteral("imagery"), QCoreApplication::translate("Basemap", "Satellite"), {imagery}, 19, imageryCredits},
+		{QStringLiteral("streets"), QCoreApplication::translate("Basemap", "Streets"), {{esri + QStringLiteral("World_Street_Map") + tile}}, 19, QStringLiteral("Esri, HERE, Garmin, OpenStreetMap contributors")},
+		{QStringLiteral("osm"), QStringLiteral("OpenStreetMap"), {{QStringLiteral("https://tile.openstreetmap.org/{z}/{x}/{y}.png")}}, 19, QStringLiteral("© OpenStreetMap contributors")},
 	};
 	if (const QString custom = AppSettings::instance().customBasemapUrl(); !custom.isEmpty())
-		sources.append({QStringLiteral("custom"), QCoreApplication::translate("Basemap", "Custom"), {custom}, 22, {}});
+		sources.append({QStringLiteral("custom"), QCoreApplication::translate("Basemap", "Custom"), {{custom}}, 22, {}});
 	return sources;
 }
 
@@ -46,16 +46,21 @@ QNetworkAccessManager *createNetworkManager(QObject *parent)
 	return network;
 }
 
-XyzTileLayer::XyzTileLayer(const QString &url, int maxZoom, QNetworkAccessManager *network, QObject *parent)
+XyzTileLayer::XyzTileLayer(const BasemapSource::Layer &source, int maxZoom, QNetworkAccessManager *network, QObject *parent)
 	: TileLayer(Grid::WebMercator, maxZoom, MaxRequests, parent)
-	, m_url(url)
+	, m_source(source)
 	, m_network(network)
 {
 }
 
+int XyzTileLayer::tileZoom(double mapZoom, double devicePixelRatio) const
+{
+	return TileLayer::tileZoom(mapZoom, m_source.hasText ? 1 : devicePixelRatio);
+}
+
 void XyzTileLayer::fetch(const TileKey &key)
 {
-	QString url = m_url;
+	QString url = m_source.url;
 	url.replace(QLatin1String("{x}"), QString::number(key.column))
 		.replace(QLatin1String("{y}"), QString::number(key.row))
 		.replace(QLatin1String("{z}"), QString::number(key.zoom));

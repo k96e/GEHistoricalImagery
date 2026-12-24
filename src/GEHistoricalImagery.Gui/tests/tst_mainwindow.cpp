@@ -2,6 +2,7 @@
 #include "map/MapView.h"
 #include "ui/ExportPanel.h"
 #include "ui/MainWindow.h"
+#include "ui/TaskPanel.h"
 #include "ui/Theme.h"
 
 #include <QCheckBox>
@@ -9,8 +10,11 @@
 #include <QComboBox>
 #include <QDir>
 #include <QListView>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QTest>
+#include <QTimer>
+#include <QToolButton>
 #include <QWheelEvent>
 
 class MainWindowTest : public QObject
@@ -50,6 +54,7 @@ private slots:
 	{
 		TestEnvironment::setMode("");
 		AppSettings::instance().setValue("session/region", {});
+		QDir(environment.directory.filePath("exports")).removeRecursively();
 		window = std::make_unique<MainWindow>();
 		window->resize(1280, 800);
 		window->show();
@@ -75,6 +80,19 @@ private slots:
 		QTest::mouseClick(exportButton(), Qt::LeftButton);
 		const QDir exports(environment.directory.filePath("exports"));
 		QTRY_COMPARE(exports.entryList({"*.tif"}, QDir::Files), QStringList({"GE_2010-01-01_z18.tif", "GE_2020-01-01_z18.tif"}));
+
+		//Removing an export from the list keeps the file
+		auto *queue = window->findChild<JobQueue *>();
+		QTRY_COMPARE(queue->activeCount(), 0);
+		const auto rows = window->findChildren<TaskRow *>();
+		QCOMPARE(rows.size(), 2);
+		for (QToolButton *button : rows.first()->findChildren<QToolButton *>())
+		{
+			if (button->isVisible() && button->accessibleName().startsWith("Remove"))
+				button->click();
+		}
+		QTRY_COMPARE(queue->jobs().size(), 1);
+		QCOMPARE(exports.entryList({"*.tif"}, QDir::Files).size(), 2);
 	}
 
 	void drawPolygon()
@@ -158,6 +176,32 @@ private slots:
 		window->findChild<QCheckBox *>("completeOnly")->setChecked(true);
 		QCOMPARE(list->model()->rowCount(), 2);
 		QCOMPARE(list->currentIndex().data().toString(), QString("2010-01-01"));
+	}
+
+	void closesAfterCancellingExports()
+	{
+		drawRectangle();
+		QTRY_COMPARE(window->session()->datesState(), State::Ready);
+		TestEnvironment::setMode("slow");
+		QTest::mouseClick(exportButton(), Qt::LeftButton);
+		auto *queue = window->findChild<JobQueue *>();
+		QTRY_VERIFY(!queue->jobs().isEmpty() && queue->jobs().first()->progress() > 0);
+
+		const auto answer = [](QMessageBox::StandardButton button) {
+			QTimer::singleShot(100, [button] {
+				if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+					box->button(button)->click();
+			});
+		};
+		answer(QMessageBox::No);
+		QVERIFY(!window->close());
+		QCOMPARE(queue->jobs().first()->state(), Job::State::Running);
+
+		//The window stays open until the backend has cleaned up.
+		answer(QMessageBox::Yes);
+		QVERIFY(!window->close());
+		QTRY_VERIFY(!window->isVisible());
+		QCOMPARE(queue->jobs().first()->state(), Job::State::Cancelled);
 	}
 
 	void scrollingDoesNotChangeOptions()

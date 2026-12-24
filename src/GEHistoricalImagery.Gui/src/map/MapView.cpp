@@ -125,9 +125,9 @@ void MapView::setBasemap(const BasemapSource &source)
 {
 	qDeleteAll(m_basemap);
 	m_basemap.clear();
-	for (const QString &url : source.urls)
+	for (const BasemapSource::Layer &layerSource : source.layers)
 	{
-		auto *layer = new XyzTileLayer(url, source.maxZoom, m_network, this);
+		auto *layer = new XyzTileLayer(layerSource, source.maxZoom, m_network, this);
 		connect(layer, &TileLayer::changed, this, qOverload<>(&QWidget::update));
 		m_basemap.append(layer);
 	}

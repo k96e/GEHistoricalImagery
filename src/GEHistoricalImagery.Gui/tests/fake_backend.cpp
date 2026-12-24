@@ -10,6 +10,7 @@
 #include <QThread>
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 

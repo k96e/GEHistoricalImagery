@@ -22,7 +22,6 @@ namespace Theme
 	};
 
 	const Colors &colors();
-	bool isDark();
 	/// Also follows the system theme from now on, if that's what was selected
 	void apply(AppSettings::Theme theme);
 

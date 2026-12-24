@@ -8,10 +8,18 @@ class QNetworkAccessManager;
 
 struct BasemapSource
 {
+	struct Layer
+	{
+		/// With {x}, {y}, and {z}
+		QString url;
+		/// Text would be too small if tiles from a higher zoom level were used on high-resolution displays.
+		bool hasText = true;
+	};
+
 	QString id;
 	QString name;
-	/// With {x}, {y}, and {z}. Drawn from first to last
-	QStringList urls;
+	/// Drawn from first to last
+	QVector<Layer> layers;
 	int maxZoom = 19;
 	QString attribution;
 
@@ -24,13 +32,14 @@ class XyzTileLayer : public TileLayer
 	Q_OBJECT
 
 public:
-	XyzTileLayer(const QString &url, int maxZoom, QNetworkAccessManager *network, QObject *parent);
+	XyzTileLayer(const BasemapSource::Layer &source, int maxZoom, QNetworkAccessManager *network, QObject *parent);
 
 protected:
+	int tileZoom(double mapZoom, double devicePixelRatio) const override;
 	void fetch(const TileKey &key) override;
 
 private:
-	QString m_url;
+	BasemapSource::Layer m_source;
 	QNetworkAccessManager *m_network;
 };
 

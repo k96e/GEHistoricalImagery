@@ -47,6 +47,33 @@ jobs:
       dotnet-version: ${{ inputs.dotnet-version }}
       runner: ${{ matrix.runner }}
 
+  gui:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            os: win
+            architecture: x64
+          - runner: ubuntu-22.04
+            os: linux
+            architecture: x64
+          - runner: ubuntu-24.04-arm
+            os: linux
+            architecture: arm64
+          - runner: macos-latest
+            os: osx
+            architecture: arm64
+    uses: ./.github/workflows/build-gui.yml
+    with:
+      software-version: ${{ inputs.software-version }}
+      os: ${{ matrix.os }}
+      architecture: ${{ matrix.architecture }}
+      dotnet-version: ${{ inputs.dotnet-version }}
+      runner: ${{ matrix.runner }}
+      sign-app: ${{ inputs.release || vars.SIGN_MAC_APP_ON_VALIDATE == 'true' }}
+    secrets: inherit
+
   windows:
     uses: ./.github/workflows/build-windows.yml
     with:

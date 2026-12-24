@@ -449,32 +449,22 @@ void MainWindow::saveState()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-	if (m_queue->activeCount() > 0)
+	if (m_queue->activeCount() > 0 && !m_closing)
 	{
-		if (!m_closing)
-		{
-			const auto answer = QMessageBox::question(this, tr("Exports are running"), tr("%n exports are not finished yet. Cancel and quit?", nullptr, m_queue->activeCount()));
-			//They may have finished in the meantime
-			if (answer == QMessageBox::Yes && m_queue->activeCount() > 0)
-			{
-				//Wait until incomplete files have been deleted. The window is closed as soon as the queue is idle.
-				m_closing = true;
-				setEnabled(false);
-				m_queue->cancelAll();
-				event->ignore();
-				return;
-			}
-			if (answer != QMessageBox::Yes)
-			{
-				event->ignore();
-				return;
-			}
-		}
-		else
+		if (QMessageBox::question(this, tr("Exports are running"), tr("%n exports are not finished yet. Cancel and quit?", nullptr, m_queue->activeCount())) != QMessageBox::Yes)
 		{
 			event->ignore();
 			return;
 		}
+		m_closing = true;
+		setEnabled(false);
+		m_queue->cancelAll();
+	}
+	if (m_queue->activeCount() > 0)
+	{
+		//Wait until incomplete files have been deleted. The window is closed as soon as the queue is idle.
+		event->ignore();
+		return;
 	}
 	saveState();
 	event->accept();

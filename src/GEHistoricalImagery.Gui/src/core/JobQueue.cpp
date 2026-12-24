@@ -51,7 +51,6 @@ void Job::start()
 			return;
 		m_tilesTotal = event[QStringLiteral("tilesTotal")].toInt();
 		m_tilesDownloaded = event[QStringLiteral("tilesDownloaded")].toInt();
-		m_tilesSubstituted = event[QStringLiteral("tilesSubstituted")].toInt();
 		m_dates.clear();
 		for (const QJsonValue &date : event[QStringLiteral("dates")].toArray())
 			m_dates.append({QDate::fromString(date[QStringLiteral("date")].toString(), Qt::ISODate), date[QStringLiteral("count")].toInt()});

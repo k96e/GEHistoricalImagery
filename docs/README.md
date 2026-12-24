@@ -3,6 +3,7 @@ GEHistoricalImagery is a utility for downloading historical aerial imagery from 
 **and now also from Esri's World Atlas Wayback**
 
 **Features**
+- [Graphical user interface](https://github.com/Mbucari/GEHistoricalImagery/blob/master/docs/gui.md) to choose regions on a map and to preview and compare dates ([简体中文](https://github.com/Mbucari/GEHistoricalImagery/blob/master/docs/gui.zh-CN.md))
 - Cross-Platform! Windows, macOS, and Linux. No installers, just binaries.
 - Find historical imagery availability at any location and zoom level
 - Specify one or more dates to mix and match imagery from different times
@@ -19,6 +20,8 @@ GEHistoricalImagery is a utility for downloading historical aerial imagery from 
 |[availability](https://github.com/Mbucari/GEHistoricalImagery/blob/master/docs/availability.md)|Get imagery date availability in a specified region.|
 |[download](https://github.com/Mbucari/GEHistoricalImagery/blob/master/docs/download.md)|Download historical imagery.|
 |[dump](https://github.com/Mbucari/GEHistoricalImagery/blob/master/docs/dump.md)|Dump historical image tiles into a folder.|
+
+All commands can also be used by other programs in [JSON mode](https://github.com/Mbucari/GEHistoricalImagery/blob/master/docs/json.md).
 
 To learn about defining regions of interest for these commands, please refer to the [Regions of Interest article](https://github.com/Mbucari/GEHistoricalImagery/blob/master/docs/regions.md).
 

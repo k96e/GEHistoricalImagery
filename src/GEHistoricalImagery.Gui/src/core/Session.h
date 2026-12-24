@@ -97,7 +97,6 @@ public:
 	void setDateMatch(DateMatch match);
 
 	const QVector<RasterFormat> &rasterFormats() const { return m_formats; }
-	QString cacheDirectory() const { return m_cacheDirectory; }
 	QString backendVersion() const { return m_backendVersion; }
 
 	/// Connect to the backend, or do it again after the settings have changed
@@ -155,6 +154,5 @@ private:
 	DateMatch m_dateMatch = DateMatch::Closest;
 
 	QVector<RasterFormat> m_formats;
-	QString m_cacheDirectory;
 	QString m_backendVersion;
 };

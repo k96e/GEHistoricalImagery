@@ -57,7 +57,11 @@ endif()
 
 set(app_icon)
 if(WIN32)
+	enable_language(RC)
 	set(app_icon resources/app.rc)
+elseif(APPLE)
+	set(app_icon resources/app.icns)
+	set_source_files_properties(${app_icon} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 endif()
 qt_add_executable(GEHistoricalImageryGui WIN32 MACOSX_BUNDLE
 	src/main.cpp
@@ -67,6 +71,7 @@ qt_add_executable(GEHistoricalImageryGui WIN32 MACOSX_BUNDLE
 set_target_properties(GEHistoricalImageryGui PROPERTIES
 	AUTORCC ON
 	MACOSX_BUNDLE_BUNDLE_NAME GEHistoricalImagery
+	MACOSX_BUNDLE_ICON_FILE app.icns
 	MACOSX_BUNDLE_GUI_IDENTIFIER com.github.mbucari.gehistoricalimagery.gui
 	MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
 	MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}

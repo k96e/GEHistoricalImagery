@@ -18,6 +18,11 @@ TileLayer::TileLayer(Grid grid, int maxZoom, int maxRequests, QObject *parent)
 {
 }
 
+int TileLayer::tileZoom(double mapZoom, double devicePixelRatio) const
+{
+	return qBound(m_minZoom, qRound(mapZoom + std::log2(devicePixelRatio)), m_maxZoom);
+}
+
 QRectF TileLayer::tileRect(const TileKey &key) const
 {
 	const double size = std::exp2(-key.zoom);
@@ -127,7 +132,7 @@ void TileLayer::paint(QPainter &painter, const Viewport &viewport)
 	painter.save();
 	painter.setRenderHint(QPainter::SmoothPixmapTransform);
 
-	const int zoom = tileZoom(viewport.zoom + std::log2(painter.device()->devicePixelRatioF()));
+	const int zoom = tileZoom(viewport.zoom, painter.device()->devicePixelRatioF());
 	m_paintedZoom = zoom;
 	QVector<TileKey> keys = tilesInside(visible, zoom);
 
@@ -208,14 +213,6 @@ void TileLayer::tileFailed(const TileKey &key)
 	m_failed.insert(key, QDateTime::currentMSecsSinceEpoch());
 	requestTiles();
 	emit changed();
-}
-
-void TileLayer::clear()
-{
-	m_cache.clear();
-	m_failed.clear();
-	m_wanted.clear();
-	m_active.clear();
 }
 
 void TileLayer::retryFailed()

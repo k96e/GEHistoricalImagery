@@ -35,7 +35,7 @@ public:
 	bool isApproximate() const { return paintedZoom() < m_source.zoom; }
 
 protected:
-	int tileZoom(double mapZoom) const override;
+	int tileZoom(double mapZoom, double devicePixelRatio) const override;
 	void fetch(const TileKey &key) override;
 
 private:

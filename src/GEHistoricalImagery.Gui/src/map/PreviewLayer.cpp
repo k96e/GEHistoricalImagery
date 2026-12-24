@@ -12,11 +12,11 @@ PreviewLayer::PreviewLayer(const PreviewSource &source, ServiceClient *service, 
 	m_minZoom = 1;
 }
 
-int PreviewLayer::tileZoom(double mapZoom) const
+int PreviewLayer::tileZoom(double mapZoom, double devicePixelRatio) const
 {
 	//The available dates are different for each zoom level. Prefer the one that will be exported,
 	//although it needs more tiles. They are cached, so they don't have to be downloaded again for the export.
-	return mapZoom > m_source.zoom - 1.3 ? m_source.zoom : TileLayer::tileZoom(mapZoom);
+	return mapZoom > m_source.zoom - 1.3 ? m_source.zoom : TileLayer::tileZoom(mapZoom, devicePixelRatio);
 }
 
 void PreviewLayer::fetch(const TileKey &key)

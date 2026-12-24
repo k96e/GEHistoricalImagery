@@ -54,7 +54,6 @@ public:
 	/// Labels of the visible tiles
 	const QSet<QString> &visibleLabels() const { return m_labels; }
 
-	void clear();
 	/// Don't load more tiles until the layer is painted again
 	void pause() { m_wanted.clear(); }
 	/// Try to load failed tiles again
@@ -67,8 +66,8 @@ signals:
 	void changed();
 
 protected:
-	/// The zoom level of the tiles for the zoom level of the map, which includes the display's scale factor
-	virtual int tileZoom(double mapZoom) const { return qBound(m_minZoom, qRound(mapZoom), m_maxZoom); }
+	/// The zoom level of the tiles for the zoom level of the map
+	virtual int tileZoom(double mapZoom, double devicePixelRatio) const;
 	/// Load a tile and call one of the methods below
 	virtual void fetch(const TileKey &key) = 0;
 	void tileLoaded(const TileKey &key, const Tile &tile);
