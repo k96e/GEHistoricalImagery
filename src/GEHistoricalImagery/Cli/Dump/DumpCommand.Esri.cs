@@ -22,20 +22,18 @@ internal partial class DumpCommand
 				var datedLayer = wayBack.Layers.SortByNearestDates(desiredDates, DateMatch).FirstOrDefault();
 				if (datedLayer is null)
 				{
-					Console.Error.WriteLine($"ERROR: No layers found");
-					return [];
+					throw new NoImageryException("ERROR: No layers found");
 				}
 				else if (DateMatch is DateMatchType.Exact && !datedLayer.IsExactMatch)
 				{
-					Console.Error.WriteLine($"ERROR: Exact layer date match not found. Closest layer date found: {datedLayer.DatedElement.Date.ToDateString()}");
-					return [];
+					throw new NoImageryException($"ERROR: Exact layer date match not found. Closest layer date found: {datedLayer.DatedElement.Date.ToDateString()}");
 				}
-				ProgressWriter.Instance.BeginProgress($"Grabbing {regionTiles.Length:N0} Image Tiles From {datedLayer.DatedElement.Title}: ");
+				ProgressWriter.Instance.BeginProgress(ProgressStage.DownloadingTiles, $"Grabbing {regionTiles.Length:N0} Image Tiles From {datedLayer.DatedElement.Title}: ");
 				return regionTiles.Select(t => Task.Run(() => DownloadEsriTile(wayBack, t, datedLayer.DatedElement, formatter.HasTileDate)));
 			}
 			else
 			{
-				ProgressWriter.Instance.BeginProgress($"Grabbing {regionTiles.Length:N0} Image Tiles {DateMatchPreposition} Specified Date{(desiredDates.Count() > 1 ? "s" : "")}: ");
+				ProgressWriter.Instance.BeginProgress(ProgressStage.DownloadingTiles, $"Grabbing {regionTiles.Length:N0} Image Tiles {DateMatchPreposition} Specified Date{(desiredDates.Count() > 1 ? "s" : "")}: ");
 				return regionTiles.Select(t => Task.Run(() => DownloadEsriTile(wayBack, t, desiredDates)));
 			}
 		}

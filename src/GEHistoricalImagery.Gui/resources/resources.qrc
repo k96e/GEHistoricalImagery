@@ -1,0 +1,33 @@
+<RCC>
+	<qresource prefix="/">
+		<file>app.svg</file>
+		<file>icons/check.svg</file>
+		<file>icons/chevron-down.svg</file>
+		<file>icons/chevron-right.svg</file>
+		<file>icons/clock.svg</file>
+		<file>icons/close.svg</file>
+		<file>icons/compare.svg</file>
+		<file>icons/coverage.svg</file>
+		<file>icons/edit.svg</file>
+		<file>icons/fit.svg</file>
+		<file>icons/folder.svg</file>
+		<file>icons/info.svg</file>
+		<file>icons/layers.svg</file>
+		<file>icons/log.svg</file>
+		<file>icons/minus.svg</file>
+		<file>icons/more.svg</file>
+		<file>icons/open.svg</file>
+		<file>icons/pan.svg</file>
+		<file>icons/plus.svg</file>
+		<file>icons/polygon.svg</file>
+		<file>icons/rectangle.svg</file>
+		<file>icons/retry.svg</file>
+		<file>icons/save.svg</file>
+		<file>icons/search.svg</file>
+		<file>icons/settings.svg</file>
+		<file>icons/terminal.svg</file>
+		<file>icons/trash.svg</file>
+		<file>icons/viewport.svg</file>
+		<file>icons/warning.svg</file>
+	</qresource>
+</RCC>

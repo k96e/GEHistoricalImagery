@@ -1,4 +1,5 @@
-﻿using LibMapCommon;
+﻿using GEHistoricalImagery.Json;
+using LibMapCommon;
 
 namespace GEHistoricalImagery.Cli.Info;
 
@@ -16,6 +17,9 @@ internal class LevelInfo(ITile tile)
 	public int Row { get; } = tile.Row;
 	public string? QuadtreePath { get; init; }
 	public List<TileInfo> TileInfos { get; } = [];
+
+	public InfoLevelEvent ToEvent()
+		=> new(Level, Column, Row, QuadtreePath, TileInfos.Select(t => new InfoTile(t.ImageryDate, t.LayerDate, t.LayerName, t.LayerId, t.Provider, t.Epoch)).ToArray());
 }
 
 internal class TileInfo

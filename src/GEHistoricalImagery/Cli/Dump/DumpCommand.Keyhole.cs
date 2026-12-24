@@ -13,7 +13,7 @@ internal partial class DumpCommand
 		var stats = Region.GetRectangularRegionStats<KeyholeTile>(ZoomLevel) with { TileCount = regionTiles.LongLength };
 		var formatter = new FilenameFormatter(Formatter!, stats);
 
-		ProgressWriter.Instance.BeginProgress($"Grabbing {regionTiles.Length:N0} Image Tiles {DateMatchPreposition} Specified Date{(desiredDates.Count() > 1 ? "s" : "")}: ");
+		ProgressWriter.Instance.BeginProgress(ProgressStage.DownloadingTiles, $"Grabbing {regionTiles.Length:N0} Image Tiles {DateMatchPreposition} Specified Date{(desiredDates.Count() > 1 ? "s" : "")}: ");
 		await Run_Common(saveFolder, stats.TileCount, formatter, generateWork());
 
 		IEnumerable<Task<ITileDataset>> generateWork()

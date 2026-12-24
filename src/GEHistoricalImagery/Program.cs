@@ -4,6 +4,8 @@ using GEHistoricalImagery.Cli.Availability;
 using GEHistoricalImagery.Cli.Download;
 using GEHistoricalImagery.Cli.Dump;
 using GEHistoricalImagery.Cli.Info;
+using GEHistoricalImagery.Cli.Service;
+using GEHistoricalImagery.Json;
 using OSGeo.GDAL;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
@@ -35,12 +37,19 @@ internal class Program
 	[DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(AvailabilityCommand))]
 	[DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(DownloadCommand))]
 	[DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(DumpCommand))]
+	[DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ServiceCommand))]
 	private static async Task Main(string[] args)
 	{
 		Console.OutputEncoding = Encoding.UTF8;
 
 		Parser parser = new(ConfigureParser);
-		ParserResult<object> result = parser.ParseArguments<InfoCommand, AvailabilityCommand, DownloadCommand, DumpCommand>(args);
+		ParserResult<object> result = parser.ParseArguments<InfoCommand, AvailabilityCommand, DownloadCommand, DumpCommand, ServiceCommand>(args);
+		if (result.Value is OptionsBase { Json: true } jsonOptions)
+		{
+			Environment.ExitCode = (int)await RunJsonAsync(jsonOptions);
+			return;
+		}
+
 		if (result.Value is OptionsBase { Quiet: true })
 		{
 			Console.SetError(TextWriter.Null);
@@ -53,12 +62,12 @@ internal class Program
 
 		try
 		{
-#if DEBUG
-			Gdal.SetConfigOption("CPL_DEBUG", "ON");
-#endif
-			Gdal.SetErrorHandler(GdalMessageHandler, 0);
-			Gdal.SetConfigOption("GDAL_DISABLE_READDIR_ON_OPEN", "TRUE");
+			ConfigureGdal();
 			await result.WithParsedAsync<OptionsBase>(opt => opt.RunAsync());
+		}
+		catch (CommandException ex)
+		{
+			Console.Error.WriteLine(ex.Message);
 		}
 		catch (Exception ex)
 		{
@@ -69,6 +78,83 @@ internal class Program
 			Gdal.SetErrorHandler(null, 0);
 		}
 	}
+
+	/// <summary>
+	/// Run a command for another program. Everything written to stdout is a JSON object, and the last one is always a <see cref="FinishedEvent"/>.
+	/// </summary>
+	private static async Task<ExitCode> RunJsonAsync(OptionsBase options)
+	{
+		ProgressWriter.Instance = new JsonProgressWriter();
+		Console.SetError(ProgressWriter.Instance);
+
+		using CancellationTokenSource cancellation = new();
+		options.CancellationToken = cancellation.Token;
+		if (options is not ServiceCommand)
+			CancelOnStdIn(cancellation);
+
+		FinishedEvent finished;
+		try
+		{
+			ConfigureGdal();
+			await options.RunAsync();
+			finished = new(FinishedStatus.Ok, null);
+		}
+		catch (Exception) when (cancellation.IsCancellationRequested)
+		{
+			finished = new(FinishedStatus.Cancelled, null);
+		}
+		catch (NoImageryException ex)
+		{
+			finished = new(FinishedStatus.Empty, ex.Message);
+		}
+		catch (CommandException ex)
+		{
+			finished = new(FinishedStatus.Failed, ex.Message);
+		}
+		catch (Exception ex)
+		{
+			Console.Error.WriteLine(ex.ToString());
+			finished = new(FinishedStatus.Failed, ex.GetBaseException().Message);
+		}
+		finally
+		{
+			Gdal.SetErrorHandler(null, 0);
+		}
+
+		JsonOutput.Write(finished, JsonContext.Default.FinishedEvent);
+		return finished.Status is FinishedStatus.Ok ? ExitCode.ProcessCompletedSuccessfully
+			: finished.Status is FinishedStatus.Failed ? ExitCode.RunTimeError
+			: ExitCode.NonRunNonError;
+	}
+
+	private static void CancelOnStdIn(CancellationTokenSource cancellation)
+	{
+		//Not a thread pool task because it blocks for as long as the command runs.
+		new Thread(() =>
+		{
+			//Reaching the end of stdin is not a cancellation, so that it may be redirected from /dev/null
+			while (Console.In.ReadLine() is string line)
+			{
+				if (line.Trim().Equals("cancel", StringComparison.OrdinalIgnoreCase))
+				{
+					try { cancellation.Cancel(); }
+					catch (ObjectDisposedException) { /* The command has already finished */ }
+					return;
+				}
+			}
+		})
+		{ IsBackground = true }.Start();
+	}
+
+	private static void ConfigureGdal()
+	{
+#if DEBUG
+		Gdal.SetConfigOption("CPL_DEBUG", "ON");
+#endif
+		Gdal.SetErrorHandler(GdalMessageHandler, 0);
+		Gdal.SetConfigOption("GDAL_DISABLE_READDIR_ON_OPEN", "TRUE");
+	}
+
 	private static void GdalMessageHandler(int eclass, int code, nint msg)
 	{
 		CPLErr level = (CPLErr)eclass;

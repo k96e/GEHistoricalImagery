@@ -35,11 +35,11 @@ public class DatedRegion : IDatedRegion
 		lock (locker)
 		{
 			MultiPolygon.AddGeometryDirectly(tileRegion);
+			TileCount++;
+			var cIndex = LibMapCommon.Util.Mod(tile.Column - Stats.MinColumn, 1 << tile.Level);
+			var rIndex = Stats.MaxRow - tile.Row;
+			HasDataMap[rIndex, cIndex] = true;
 		}
-		TileCount++;
-		var cIndex = LibMapCommon.Util.Mod(tile.Column - Stats.MinColumn, 1 << tile.Level);
-		var rIndex = Stats.MaxRow - tile.Row;
-		HasDataMap[rIndex, cIndex] = true;
 	}
 
 	public void Flatten()

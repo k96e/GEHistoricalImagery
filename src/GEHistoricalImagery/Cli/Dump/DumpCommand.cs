@@ -34,23 +34,20 @@ internal partial class DumpCommand : FileDownloadVerb
 
 	public override async Task RunAsync()
 	{
-		if (AnyValidationErrors())
-			return;
+		ThrowIfInvalid();
 
 		if (string.IsNullOrEmpty(Formatter))
 		{
-			Console.Error.WriteLine($"Invalid filename formatter");
-			return;
+			throw new CommandException("Invalid filename formatter");
 		}
 		else if (Formatter.FirstOrDefault(c => Path.GetInvalidFileNameChars().Any(i => i == c)) is char fileChar && fileChar != default)
 		{
-			Console.Error.WriteLine($"Invalid filename character: {fileChar}");
-			return;
+			throw new CommandException($"Invalid filename character: {fileChar}");
 		}
 		else if (!(Formatter.Contains("{C}") || Formatter.Contains("{c}")) ||
 			!(Formatter.Contains("{R}") || Formatter.Contains("{r}")))
 		{
-			Console.Error.WriteLine(
+			throw new CommandException(
 				"""
 				Filename formatter must contain:
 				 a "{C}" tag for the tile's global column number
@@ -59,7 +56,6 @@ internal partial class DumpCommand : FileDownloadVerb
 				  or a "{r}" tag for the tile's row number within the rectangle
 				 (optional) a "{Z}" tag for the tile's zoom level
 				""");
-			return;
 		}
 
 		DirectoryInfo saveFolder;
@@ -71,9 +67,7 @@ internal partial class DumpCommand : FileDownloadVerb
 		}
 		catch (Exception ex)
 		{
-			Console.Error.WriteLine($"Error saving file {SavePath}");
-			Console.Error.WriteLine($"\t{ex.Message}");
-			return;
+			throw new CommandException($"Error saving file {SavePath}{Environment.NewLine}\t{ex.Message}");
 		}
 
 		if (!string.IsNullOrWhiteSpace(DumpDatabaseFilename))
@@ -94,10 +88,10 @@ internal partial class DumpCommand : FileDownloadVerb
 	private async Task Run_Common(DirectoryInfo saveFolder, double tileCount, FilenameFormatter formatter, IEnumerable<Task<ITileDataset>> generator)
 	{
 		int numTilesProcessed = 0;
-		int numTilesDownload = 0;
+		var summary = new DownloadSummary();
 		var processor = new ParallelProcessor<ITileDataset>(ConcurrentDownload);
 
-		await foreach (var tds in processor.EnumerateResults(generator))
+		await foreach (var tds in processor.EnumerateResults(generator, CancellationToken))
 		{
 			if (tds.Message is not null)
 				Console.Error.WriteLine(tds.Message);
@@ -108,14 +102,19 @@ internal partial class DumpCommand : FileDownloadVerb
 				var savePath = Path.Combine(saveFolder.FullName, saveFile);
 				SaveDataset(savePath, tds);
 				DumpDatabase?.AddDumpedTile(tds, savePath);
-				numTilesDownload++;
+				summary.AddTile(tds);
 			}
 
 			ProgressWriter.Instance.ReportProgress(++numTilesProcessed / tileCount);
 		}
 
 		ProgressWriter.Instance.EndProgress();
-		Console.Error.WriteLine($"{numTilesDownload} out of {tileCount} downloaded");
+		string message = $"{summary.TilesDownloaded} out of {tileCount} downloaded";
+		if (summary.TilesDownloaded == 0)
+			throw new NoImageryException(message);
+		Console.Error.WriteLine(message);
+		if (Json)
+			summary.WriteResult(saveFolder.FullName, (int)tileCount);
 	}
 
 	private void SaveDataset(string filePath, ITileDataset tds)

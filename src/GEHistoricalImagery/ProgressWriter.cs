@@ -2,9 +2,21 @@
 
 namespace GEHistoricalImagery;
 
+internal enum ProgressStage
+{
+	FindingTiles,
+	QueryingLayers,
+	QueryingDates,
+	LoadingGeometry,
+	ProcessingGeometry,
+	DownloadingTiles,
+	SavingImage,
+	SavingData
+}
+
 internal class ProgressWriter : TextWriter
 {
-	public static ProgressWriter Instance { get; } = new();
+	public static ProgressWriter Instance { get; set; } = new();
 	public double Progress { get; private set; } = -1;
 	public override Encoding Encoding => Encoding.UTF8;
 
@@ -14,7 +26,7 @@ internal class ProgressWriter : TextWriter
 	private readonly Lock progressReportLock = new();
 	private Stream? StdErrStream;
 	public void SetErrorStream(Stream stream) { StdErrStream = stream; }
-	private ProgressWriter() { }
+	protected ProgressWriter() { }
 	public override void WriteLine() => WriteLine(string.Empty);
 	public override void WriteLine(string? message)
 	{
@@ -47,7 +59,7 @@ internal class ProgressWriter : TextWriter
 	public override void Write(char value)
 		=> throw new NotSupportedException();
 
-	public void BeginProgress(string text)
+	public virtual void BeginProgress(ProgressStage stage, string text)
 	{
 		lock (progressReportLock)
 		{
@@ -62,7 +74,7 @@ internal class ProgressWriter : TextWriter
 		}
 	}
 
-	public void ReportProgress(double progress)
+	public virtual void ReportProgress(double progress)
 	{
 		if (progressReportLock.TryEnter())
 		{
@@ -78,7 +90,7 @@ internal class ProgressWriter : TextWriter
 		}
 	}
 
-	public void EndProgress()
+	public virtual void EndProgress()
 	{
 		lock (progressReportLock)
 		{

@@ -82,6 +82,46 @@ public static class OgrExtensions
 		}
 	}
 
+	/// <summary>
+	/// Get the WGS 1984 coordinates of all polygons in a polygon or multipolygon.
+	/// </summary>
+	/// <param name="tolerance">The simplification tolerance in units of the <paramref name="geometry"/>'s spatial reference</param>
+	/// <returns>Polygons -> rings -> flat list of alternating longitudes and latitudes</returns>
+	public static double[][][] ToCoordinateArrays(this Geometry geometry, double tolerance = 0)
+	{
+		using var simplified = tolerance > 0 ? geometry.SimplifyPreserveTopology(tolerance) : geometry.Clone();
+		using var sr = new SpatialReference(null);
+		sr.Import<Wgs1984>();
+		simplified.TransformTo(sr);
+
+		var type = simplified.GetGeometryType();
+		if (type is wkbGeometryType.wkbPolygon or wkbGeometryType.wkbPolygon25D)
+			return [getRings(simplified)];
+
+		var polygons = new double[simplified.GetGeometryCount()][][];
+		for (int i = 0; i < polygons.Length; i++)
+			polygons[i] = getRings(simplified.GetGeometryRef(i));
+		return polygons;
+
+		static double[][] getRings(Geometry polygon)
+		{
+			var rings = new double[polygon.GetGeometryCount()][];
+			double[] point = new double[2];
+			for (int i = 0; i < rings.Length; i++)
+			{
+				var ring = polygon.GetGeometryRef(i);
+				rings[i] = new double[ring.GetPointCount() * 2];
+				for (int p = 0; p < rings[i].Length / 2; p++)
+				{
+					ring.GetPoint_2D(p, point);
+					rings[i][p * 2] = Math.Round(point[0], 7);
+					rings[i][p * 2 + 1] = Math.Round(point[1], 7);
+				}
+			}
+			return rings;
+		}
+	}
+
 	public static void Translate(this Geometry geom, double x, double y)
 	{
 		var gcount = geom.GetGeometryCount();

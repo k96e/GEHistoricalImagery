@@ -115,6 +115,9 @@ public class KmlFile : IDisposable
 	private Placemark[]? m_Placemarks;
 	public Placemark[] Placemarks => m_Placemarks ?? throw new ObjectDisposedException(nameof(KmlFile));
 
+	/// <summary> Placemarks which are suitable for defining a region of interest </summary>
+	public IEnumerable<Placemark> EnclosedPlacemarks => Placemarks.Where(p => p.GeodesicArea > 0);
+
 	private KmlFile(params Placemark[] placemarks)
 	{
 		m_Placemarks = placemarks;

@@ -39,7 +39,7 @@ internal static class AvailabilityDatabase
 			return;
 		}
 
-		ProgressWriter.Instance.BeginProgress($"Saving availability data to {driverName}");
+		ProgressWriter.Instance.BeginProgress(ProgressStage.SavingData, $"Saving availability data to {driverName}");
 		using var layerDef = infoDataLayer.GetLayerDefn();
 		using var layerSr = infoDataLayer.GetSpatialRef() ?? srcSr;
 

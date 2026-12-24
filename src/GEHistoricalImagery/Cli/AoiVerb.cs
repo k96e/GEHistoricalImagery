@@ -14,6 +14,9 @@ internal abstract class AoiVerb : OptionsBase
 	[Option("region-file", SetName = "Region-File", HelpText = "Path to a kmz or kml file containing the region geometry (polygon or polyline with at least three vertices)", MetaValue = "<file.kmz>")]
 	public string? RegionFile { get; set; }
 
+	[Option("placemark", SetName = "Region-File", HelpText = "Index of the region-file placemark to use as the region of interest. If not specified, prompts to select one when there is more than one", MetaValue = "<N>")]
+	public int? PlacemarkIndex { get; set; }
+
 	[Option("region", SetName = "Region", Separator = '+', HelpText = "A list of geographic coordinates which are the vertices of the polygonal area of interest. Vertex coordinates delimited with a '+'. ", MetaValue = "<Lt0>,<Ln0>+<Lt1>,<Ln1>+...")]
 	public IList<string>? RegionCoordinates { get; set; }
 
@@ -49,12 +52,19 @@ internal abstract class AoiVerb : OptionsBase
 				yield return "Invalid KMZ file";
 			else
 			{
-				var placemarkOptions = kml.Placemarks.Where(p => p.GeodesicArea > 0).Select(p => new PlacemarkOption(p)).ToArray();
+				var placemarkOptions = kml.EnclosedPlacemarks.Select(p => new PlacemarkOption(p)).ToArray();
 				if (placemarkOptions.Length == 0)
 				{
 					yield return "Keyhole file doesn't contain any enclosed regions";
 				}
-				else if (placemarkOptions.Length == 1 || Quiet)
+				else if (PlacemarkIndex is int index)
+				{
+					if (index < 0 || index >= placemarkOptions.Length)
+						yield return $"Placemark index {index} is out of range. The file contains {placemarkOptions.Length} enclosed regions";
+					else
+						Region = GeoRegion<Wgs1984>.Create(placemarkOptions[index].Placemark);
+				}
+				else if (placemarkOptions.Length == 1 || NonInteractive)
 				{
 					Region = GeoRegion<Wgs1984>.Create(placemarkOptions[0].Placemark);
 				}
@@ -131,7 +141,7 @@ internal abstract class AoiVerb : OptionsBase
 			else
 				rectStats = Region.GetRectangularRegionStats<KeyholeTile>(ZoomLevel);
 
-			if (rectStats.TileCount < 100_000 || Quiet)
+			if (rectStats.TileCount < 100_000 || NonInteractive)
 				yield break;
 
 			string? result;
@@ -159,9 +169,10 @@ internal abstract class AoiVerb : OptionsBase
 		where TTile : IGeoTile<TTile, TCoordinate>
 		where TCoordinate : IGeoCoordinate<TCoordinate>
 	{
-		ProgressWriter.Instance.BeginProgress("Finding Tiles Inside Region: ");
+		ProgressWriter.Instance.BeginProgress(ProgressStage.FindingTiles, "Finding Tiles Inside Region: ");
 		var progress = new Progress<double>(ProgressWriter.Instance.ReportProgress);
-		var regionTiles = region.EnumerateTiles<TTile>(ZoomLevel, progress).ToArray();
+		var regionTiles = region.EnumerateTiles<TTile>(ZoomLevel, progress).TakeWhile(_ => !CancellationToken.IsCancellationRequested).ToArray();
+		CancellationToken.ThrowIfCancellationRequested();
 		ProgressWriter.Instance.EndProgress();
 		Console.Error.WriteLine("Found {0} tiles inside region.", regionTiles.Length.ToString("N0"));
 		return regionTiles;

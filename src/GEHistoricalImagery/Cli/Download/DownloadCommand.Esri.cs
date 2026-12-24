@@ -21,20 +21,18 @@ internal partial class DownloadCommand
 				var datedLayer = wayBack.Layers.SortByNearestDates(desiredDates, DateMatch).FirstOrDefault();
 				if (datedLayer is null)
 				{
-					Console.Error.WriteLine($"ERROR: No layers found");
-					return [];
+					throw new NoImageryException("ERROR: No layers found");
 				}
 				else if (DateMatch is DateMatchType.Exact && !datedLayer.IsExactMatch)
 				{
-					Console.Error.WriteLine($"ERROR: Exact layer date match not found. Closest layer date found: {datedLayer.DatedElement.Date.ToDateString()}");
-					return [];
+					throw new NoImageryException($"ERROR: Exact layer date match not found. Closest layer date found: {datedLayer.DatedElement.Date.ToDateString()}");
 				}
-				ProgressWriter.Instance.BeginProgress($"Grabbing {regionTiles.Length:N0} Image Tiles From {datedLayer.DatedElement.Title}: ");
+				ProgressWriter.Instance.BeginProgress(ProgressStage.DownloadingTiles, $"Grabbing {regionTiles.Length:N0} Image Tiles From {datedLayer.DatedElement.Title}: ");
 				return regionTiles.Select(t => Task.Run(() => DownloadTile(mercAoi, wayBack, t, datedLayer.DatedElement)));
 			}
 			else
 			{
-				ProgressWriter.Instance.BeginProgress($"Grabbing {regionTiles.Length:N0} Image Tiles {DateMatchPreposition} Specified Date{(desiredDates.Count() > 1 ? "s" : "")}: ");
+				ProgressWriter.Instance.BeginProgress(ProgressStage.DownloadingTiles, $"Grabbing {regionTiles.Length:N0} Image Tiles {DateMatchPreposition} Specified Date{(desiredDates.Count() > 1 ? "s" : "")}: ");
 				return regionTiles.Select(t => Task.Run(() => DownloadTile(mercAoi, wayBack, t, desiredDates)));
 			}
 		}
@@ -73,7 +71,8 @@ internal partial class DownloadCommand
 			return new(tile)
 			{
 				Message = message,
-				Dataset = dataset
+				Dataset = dataset,
+				TileDate = dmr.DatedElement.CaptureDate
 			};
 		}
 		catch (HttpRequestException)
@@ -105,7 +104,8 @@ internal partial class DownloadCommand
 				return new(tile)
 				{
 					Message = message,
-					Dataset = dataset
+					Dataset = dataset,
+					LayerDate = layer.Date
 				};
 			}
 			catch (HttpRequestException)

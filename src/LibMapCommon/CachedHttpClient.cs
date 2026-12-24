@@ -13,7 +13,9 @@ public class CachedHttpClient
 		CacheDir = cacheDir;
 		var handler = new HttpClientHandler()
 		{
-			AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
+			AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
+			//.NET doesn't support this common convention, and would use the operating system's proxy.
+			UseProxy = Environment.GetEnvironmentVariable("NO_PROXY")?.Trim() is not "*"
 		};
 		HttpClient = new HttpClient(handler);
 	}

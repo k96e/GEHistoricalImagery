@@ -1,4 +1,5 @@
 ﻿using CommandLine;
+using GEHistoricalImagery.Json;
 using LibMapCommon.Geometry;
 
 namespace GEHistoricalImagery.Cli.Availability;
@@ -40,11 +41,12 @@ internal partial class AvailabilityCommand : AoiVerb
 
 	public override async Task RunAsync()
 	{
-		if (AnyValidationErrors())
-			return;
+		ThrowIfInvalid();
 
 		await (Provider is Provider.Wayback ? Run_Esri() : Run_Keyhole());
 	}
+
+	private static NoImageryException NoDatedImagery() => new("No dated imagery available within specified constraints");
 
 	private void SaveDatedRegions(string savePath, IDatedRegion[] regions)
 	{
@@ -52,14 +54,15 @@ internal partial class AvailabilityCommand : AoiVerb
 			return;
 		string savefile = savePath is "-" ? "/vsistdout/out.json" : savePath.ReplaceUnixHomeDir();
 		regions.SaveAvailabilityData(savefile, Provider, "GeoJSON");
+		if (Json)
+			JsonOutput.Write(new FileResultEvent(savefile), JsonContext.Default.FileResultEvent);
 	}
 
 	private static void PresentRegions(IConsoleOption[] options)
 	{
 		if (options.Length == 0)
 		{
-			Console.Error.WriteLine($"No dated imagery available within specified constraints");
-			return;
+			throw NoDatedImagery();
 		}
 
 		OptionChooser.WaitForOptions(options);

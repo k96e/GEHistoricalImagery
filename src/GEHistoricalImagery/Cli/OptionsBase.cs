@@ -18,6 +18,16 @@ internal abstract class OptionsBase
 
 	[Option('q', HelpText = "Quiet mode", Default = false)]
 	public bool Quiet { get; set; }
+
+	[Option("json", HelpText = "Write progress, messages, and results to stdout as JSON Lines, and never prompt for input. Write 'cancel' to stdin to cancel", Default = false)]
+	public bool Json { get; set; }
+
+	/// <summary> True if the user can't be prompted for input </summary>
+	protected bool NonInteractive => Quiet || Json;
+
+	/// <summary> Signalled when the user cancels the command </summary>
+	public CancellationToken CancellationToken { get; set; }
+
 	public abstract Task RunAsync();
 
 	string? _cacheDir = null;
@@ -53,10 +63,10 @@ internal abstract class OptionsBase
 	}
 	protected abstract IEnumerable<string> GetValidationErrors();
 
-	protected bool AnyValidationErrors()
+	protected void ThrowIfInvalid()
 	{
-		List<string> errors = GetValidationErrors().ToList();
-		errors.ForEach(Console.Error.WriteLine);
-		return errors.Count > 0;
+		string[] errors = GetValidationErrors().ToArray();
+		if (errors.Length > 0)
+			throw new CommandException(string.Join(Environment.NewLine, errors));
 	}
 }
